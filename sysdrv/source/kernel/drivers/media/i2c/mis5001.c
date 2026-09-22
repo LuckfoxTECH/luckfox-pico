@@ -174,9 +174,11 @@ static const struct regval mis5001_linear_10_2592x1944_regs[] = {
 //HTS = 310e/310f =0xBB8
 //VTS = 310c/310d =0x7BC
 //Tline = 21.04377us
+	{0x3006, 0x01}, //software reset, must be done before re-init the whole table
+	{REG_DELAY, 0x01},
 	{0x300a, 0x01},
 	{0x3006, 0x02},
-	{REG_DELAY, 0x2d},
+	{REG_DELAY, 0x2d}, //delay one frame minimum
 	{0x3307, 0x84},
 	{0x310f, 0xb8},
 	{0x310e, 0x0b},
@@ -418,9 +420,17 @@ static int mis5001_write_array(struct i2c_client *client,
 	u32 i;
 	int ret = 0;
 
-	for (i = 0; ret == 0 && regs[i].addr != REG_NULL; i++)
-		ret = mis5001_write_reg(client, regs[i].addr,
-					MIS5001_REG_VALUE_08BIT, regs[i].val);
+	for (i = 0; ret == 0 && regs[i].addr != REG_NULL; i++) {
+		if (regs[i].addr != REG_DELAY) {
+			ret = mis5001_write_reg(client, regs[i].addr,
+						MIS5001_REG_VALUE_08BIT,
+						regs[i].val);
+		} else {
+			/* regs[i].val is the delay time in ms */
+			usleep_range(regs[i].val * 1000,
+				     regs[i].val * 1000 + 1000);
+		}
+	}
 
 	return ret;
 }
