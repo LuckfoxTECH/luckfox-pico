@@ -71,7 +71,11 @@ static unsigned long long memparse(const char *ptr, char **retptr)
 static int env_init_parts(struct blk_desc *dev_desc, struct list_head *parts_head)
 {
 	struct env_part *part;
-	lbaint_t size, start = 0;
+	/*
+	 * Byte offsets: 64-bit, or partitions past 4 GiB wrap on 32-bit
+	 * builds (lbaint_t is ulong without CONFIG_SYS_64BIT_LBA).
+	 */
+	unsigned long long size, start = 0;
 	int len, offset = 0;
 	char *next, *pend;
 	char *parts_list = NULL;
@@ -94,14 +98,14 @@ static int env_init_parts(struct blk_desc *dev_desc, struct list_head *parts_hea
 		/* Skip ':' and ',' */
 		next++;
 		if (*next == '-') {
-			size = (~0UL);
+			size = ~0ULL;
 			next++;
 		} else {
-			size = (lbaint_t)memparse(next, &next);
+			size = memparse(next, &next);
 		}
 		if (*next == '@') {
 			next++;
-			start = (lbaint_t)memparse(next, &next);
+			start = memparse(next, &next);
 		}
 		next++;
 		pend = strchr(next, ')');
@@ -112,13 +116,13 @@ static int env_init_parts(struct blk_desc *dev_desc, struct list_head *parts_hea
 		part = malloc(sizeof(*part));
 		if (!part)
 			break;
-		part->start = (start + offset) / dev_desc->blksz;
+		part->start = (lbaint_t)((start + offset) / dev_desc->blksz);
 		start += size;
 		/* Last partition use all remain space */
-		if (size == (~0UL))
+		if (size == ~0ULL)
 			part->size = dev_desc->lba - part->start;
 		else
-			part->size = size / dev_desc->blksz;
+			part->size = (lbaint_t)(size / dev_desc->blksz);
 		strncpy(part->name, next, len);
 		part->name[len] = '\0';
 		list_add_tail(&part->node, parts_head);
