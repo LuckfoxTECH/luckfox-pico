@@ -1,0 +1,31 @@
+#!/bin/sh
+
+CTL=/usr/bin/luckfox-nandctl
+LOG=/tmp/nandselftest.log
+
+start()
+{
+	[ -x "$CTL" ] || return 0
+	[ -r /proc/mtd ] || return 0
+
+	echo "=== $(date '+%F %T') SPI NAND selftest ===" > "$LOG"
+	for dev in $(sed -n 's/^\(mtd[0-9]*\):.*/\1/p' /proc/mtd); do
+		echo "--- /dev/$dev ---" >> "$LOG"
+		"$CTL" fix -y -q "/dev/$dev" >> "$LOG" 2>&1
+	done
+	echo "=== $(date '+%F %T') done ===" >> "$LOG"
+	echo "===SPI_NAND:SELFTEST DONE (see $LOG)==="
+}
+
+case "$1" in
+start)
+	start &
+	;;
+stop)
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	;;
+esac
+
+exit 0
