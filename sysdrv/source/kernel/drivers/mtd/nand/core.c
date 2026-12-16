@@ -123,15 +123,41 @@ EXPORT_SYMBOL_GPL(nanddev_isreserved);
  *
  * Return: 0 in case of success, a negative error code otherwise.
  */
+static bool erase_bad_blocks;
+module_param_named(erase_bad_blocks, erase_bad_blocks, bool, 0644);
+MODULE_PARM_DESC(erase_bad_blocks,
+	"Allow erasing blocks marked bad, to clear a wrong marker (default 0)");
+
 int nanddev_erase(struct nand_device *nand, const struct nand_pos *pos)
 {
-	if (nanddev_isbad(nand, pos) || nanddev_isreserved(nand, pos)) {
-		pr_warn("attempt to erase a bad/reserved block @%llx\n",
+	bool was_bad;
+	int ret;
+
+	if (nanddev_isreserved(nand, pos)) {
+		pr_warn("attempt to erase a reserved block @%llx\n",
 			nanddev_pos_to_offs(nand, pos));
 		return -EIO;
 	}
 
-	return nand->ops->erase(nand, pos);
+	was_bad = nanddev_isbad(nand, pos);
+	if (was_bad && !erase_bad_blocks) {
+		pr_warn("attempt to erase a bad block @%llx\n",
+			nanddev_pos_to_offs(nand, pos));
+		return -EIO;
+	}
+
+	if (was_bad)
+		pr_warn("erasing a block marked bad @%llx (erase_bad_blocks=1)\n",
+			nanddev_pos_to_offs(nand, pos));
+
+	ret = nand->ops->erase(nand, pos);
+
+	if (!ret && was_bad && nanddev_bbt_is_initialized(nand))
+		nanddev_bbt_set_block_status(nand,
+			nanddev_bbt_pos_to_entry(nand, pos),
+			NAND_BBT_BLOCK_STATUS_UNKNOWN);
+
+	return ret;
 }
 EXPORT_SYMBOL_GPL(nanddev_erase);
 
