@@ -3194,6 +3194,15 @@ static void dw_mci_xfer_timer(struct timer_list *t)
 		set_bit(EVENT_DATA_COMPLETE, &host->pending_events);
 		tasklet_schedule(&host->tasklet);
 		break;
+	case STATE_DATA_BUSY:
+		dev_warn(host->dev,
+			 "data transfer timeout, state %d, aborting\n",
+			 host->state);
+		host->data_status = SDMMC_INT_DRTO;
+		set_bit(EVENT_DATA_ERROR, &host->pending_events);
+		set_bit(EVENT_DATA_COMPLETE, &host->pending_events);
+		tasklet_schedule(&host->tasklet);
+		break;
 	default:
 		dev_warn(host->dev, "Unexpected xfer timeout, state %d\n",
 			 host->state);
