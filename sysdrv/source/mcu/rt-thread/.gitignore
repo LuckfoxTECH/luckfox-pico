@@ -66,3 +66,10 @@ tags
 
 # Ignore documents
 #Rockchip-docs*
+
+# RTOS build outputs, regenerated on every build
+bsp/rockchip/*/.config
+bsp/rockchip/*/rtconfig.h
+bsp/rockchip/*/auto_version.h
+bsp/rockchip/*/*.elf
+bsp/rockchip/*/*.map
