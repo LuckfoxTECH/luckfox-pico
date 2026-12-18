@@ -1,0 +1,87 @@
+#!/bin/sh
+
+IFACE=eth0
+MAC_FILE=/userdata/ethadd.txt
+# Fallback used by luckfox's RkLunch.sh, accepted for compatibility
+MAC_FILE_ALT=/userdata/ethaddr.txt
+# 0.1s * 50 = up to 5s waiting for /userdata
+WAIT_LOOPS=50
+
+log() {
+	echo "ethmac: $*" >/dev/kmsg 2>/dev/null || echo "ethmac: $*"
+}
+
+wait_userdata() {
+	i=0
+	while [ $i -lt $WAIT_LOOPS ]; do
+		if grep -qw "/userdata" /proc/mounts 2>/dev/null; then
+			return 0
+		fi
+		sleep 0.1 2>/dev/null || sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
+current_mac() {
+	cat /sys/class/net/$IFACE/address 2>/dev/null
+}
+
+valid_mac() {
+	echo "$1" | grep -qiE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$'
+}
+
+apply_mac() {
+	saved=$1
+	if [ "$saved" = "$cur_mac" ]; then
+		log "$IFACE MAC already $cur_mac"
+		return 0
+	fi
+	ifconfig $IFACE down 2>/dev/null
+	if ifconfig $IFACE hw ether "$saved"; then
+		log "$IFACE MAC restored to $saved (was $cur_mac)"
+	else
+		log "failed to set $IFACE MAC to $saved"
+	fi
+}
+
+do_start() {
+	[ -d /sys/class/net/$IFACE ] || { log "$IFACE not present"; return 0; }
+
+	cur_mac=$(current_mac)
+	[ -n "$cur_mac" ] || { log "cannot read $IFACE MAC"; return 0; }
+
+	if ! wait_userdata; then
+		log "/userdata not mounted, MAC persistence skipped"
+		return 0
+	fi
+
+	if [ -s "$MAC_FILE" ]; then
+		saved=$(head -n 1 "$MAC_FILE" | tr -d ' \r\n')
+		if valid_mac "$saved"; then
+			apply_mac "$saved"
+		else
+			log "invalid MAC in $MAC_FILE, ignored"
+		fi
+	elif [ -s "$MAC_FILE_ALT" ]; then
+		saved=$(head -n 1 "$MAC_FILE_ALT" | tr -d ' \r\n')
+		if valid_mac "$saved"; then
+			apply_mac "$saved"
+		else
+			log "invalid MAC in $MAC_FILE_ALT, ignored"
+		fi
+	else
+		echo "$cur_mac" > "$MAC_FILE"
+		sync
+		log "$IFACE MAC saved to $MAC_FILE: $cur_mac"
+	fi
+}
+
+case $1 in
+start) do_start ;;
+stop) ;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac
