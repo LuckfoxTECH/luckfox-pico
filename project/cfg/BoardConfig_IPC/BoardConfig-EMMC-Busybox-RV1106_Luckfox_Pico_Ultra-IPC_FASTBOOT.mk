@@ -3,16 +3,16 @@
 #################################################
 # 	Board Config
 #################################################
-export LF_ORIGIN_BOARD_CONFIG=BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Ultra-IPC_FASTBOOT.mk
+export LF_ORIGIN_BOARD_CONFIG=BoardConfig-EMMC-Busybox-RV1106_Luckfox_Pico_Ultra-IPC_FASTBOOT.mk
 
 # Target CHIP
 export RK_CHIP=rv1106
 
 # app config
-export RK_APP_TYPE="RK_FASTBOOT_SERVER SMART_DOOR_RV1106_NORMAL"
+export RK_APP_TYPE="SMART_DOOR_RV1106_NORMAL"
 
 # Config CMA size in environment
-export RK_BOOTARGS_CMA_SIZE="38M"
+export RK_BOOTARGS_CMA_SIZE="40M"
 
 # Kernel dts
 export RK_KERNEL_DTS=rv1106g-luckfox-pico-ultra-fastboot.dts
@@ -83,8 +83,8 @@ export RK_UBOOT_DEFCONFIG=luckfox_rv1106_uboot_emmc_tb_defconfig
 
 # Uboot compile rkbin ini file path overlay
 # export RK_UBOOT_RKBIN_INI_OVERLAY=RKBOOT/RV1106MINIALL_TB_SC3336_SC3338.ini
-# build.sh mcu info --> rv1106_evb-SC3338-ADC
-export RK_UBOOT_RKBIN_MCU_CFG=rv1106_evb-SC3338-ADC
+# build.sh mcu info --> MCU firmware sensor
+export RK_UBOOT_RKBIN_MCU_CFG=rv1106_luckfox-GENERIC-ADC
 
 # Kernel defconfig
 export RK_KERNEL_DEFCONFIG=luckfox_rv1106_linux_tb_defconfig
@@ -100,6 +100,7 @@ export RK_RECOVERY_KERNEL_DEFCONFIG_FRAGMENT="rv1106-tb.config rv1106-recovery.c
 #     "iqfile1 iqfile2 iqfile3 ..."
 # ./build.sh media and copy <SDK root dir>/output/out/media_out/isp_iqfiles/$RK_CAMERA_SENSOR_IQFILES
 export RK_CAMERA_SENSOR_IQFILES="sc3338_FKO1_30IRC-F16.bin"
+#export RK_CAMERA_SENSOR_IQFILES="mis5001_CMK-OT2115-PC1_30IRC-F16.bin"
 
 # Config sensor lens CAC calibrattion bin files
 #export RK_CAMERA_SENSOR_CAC_BIN="CAC_sc4336_OT01_40IRC_F16 CAC_sc530ai_CMK-OT2115-PC1_30IRC-F16"
@@ -138,13 +139,7 @@ export RK_POST_OVERLAY=overlay-luckfox-fastboot
 export RK_TINY_META=n
 
 # set camera features
-export RK_META_PARAM=" \
- --rk_cam_mirror_flip=0 \
- --rk_cam_fps=25 \
- --rk_cam_hdr=0 \
- --rk_led_value=20 \
- --rk_night_mode=0 \
-"
+export RK_META_SIZE=393216
 
 # fastboot rndis
 export RK_ENABLE_RNDIS=y
