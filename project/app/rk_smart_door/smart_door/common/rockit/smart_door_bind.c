@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "smart_door.h"
+#include "smart_door_runtime.h"
 
 /*
  * VI ---> VENC (RTSP or tuya)
@@ -32,12 +33,10 @@ RK_S32 smart_door_pipe0_bind(SMART_DOOR_CTX_S *ctx) {
     RK_S32 s32Ret = RK_FAILURE;
     MPP_CHN_S stViChn, stVencChn;
 
-#if VIDEO_CHN0_WORKING
-    if (ctx->stViCfg[0].channelId == 0) {
+    if (smart_door_video_chn0_working() && ctx->stViCfg[0].channelId == 0) {
         RK_LOGI("%s skip for channel %d", __func__, ctx->stViCfg[0].channelId);
         return RK_SUCCESS;
     }
-#endif
 
     stViChn.enModId = RK_ID_VI;
     stViChn.s32DevId = ctx->stViCfg[0].devId;
@@ -60,12 +59,10 @@ RK_S32 smart_door_pipe0_unbind(SMART_DOOR_CTX_S *ctx) {
     RK_S32 s32Ret = RK_FAILURE;
     MPP_CHN_S stViChn, stVencChn;
 
-#if VIDEO_CHN0_WORKING
-    if (ctx->stViCfg[0].channelId == 0) {
+    if (smart_door_video_chn0_working() && ctx->stViCfg[0].channelId == 0) {
         RK_LOGI("%s skip for channel %d", __func__, ctx->stViCfg[0].channelId);
         return RK_SUCCESS;
     }
-#endif
 
     stViChn.enModId = RK_ID_VI;
     stViChn.s32DevId = ctx->stViCfg[0].devId;

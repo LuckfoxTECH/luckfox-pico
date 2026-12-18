@@ -95,6 +95,55 @@ configure_uvc_resolution_h265()
         echo -e "400000\n500000" > ${UVC_DISPLAY_DIR}/dwFrameInterval
         echo -ne \\x48\\x32\\x36\\x35\\x00\\x00\\x10\\x00\\x80\\x00\\x00\\xaa\\x00\\x38\\x9b\\x71 > ${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/framebased/f2/guidFormat
 }
+# Sensor native modes offered to the host as selectable resolutions:
+#   mis5001 : 2592x1944
+#   sc3336  : 2304x1296
+#   isg1321 : 1280x1080
+# The generic helpers above assume a 25 fps default, which is too fast for
+# 5MP over USB2, so the native modes default to 10 fps and only advertise
+# slower frame intervals.
+configure_uvc_resolution_mjpeg_native()
+{
+    UVC_DISPLAY_W=$1
+    UVC_DISPLAY_H=$2
+    UVC_DISPLAY_DIR=${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/mjpeg/m/${UVC_DISPLAY_W}_${UVC_DISPLAY_H}p
+    mkdir ${UVC_DISPLAY_DIR}
+    echo $UVC_DISPLAY_W > ${UVC_DISPLAY_DIR}/wWidth
+    echo $UVC_DISPLAY_H > ${UVC_DISPLAY_DIR}/wHeight
+    echo 1000000 > ${UVC_DISPLAY_DIR}/dwDefaultFrameInterval
+    echo $((UVC_DISPLAY_W*UVC_DISPLAY_H*10)) > ${UVC_DISPLAY_DIR}/dwMinBitRate
+    echo $((UVC_DISPLAY_W*UVC_DISPLAY_H*10)) > ${UVC_DISPLAY_DIR}/dwMaxBitRate
+    echo $((UVC_DISPLAY_W*UVC_DISPLAY_H*2)) > ${UVC_DISPLAY_DIR}/dwMaxVideoFrameBufferSize
+    echo -e "666666\n1000000\n2000000" > ${UVC_DISPLAY_DIR}/dwFrameInterval
+}
+configure_uvc_resolution_h264_native()
+{
+    UVC_DISPLAY_W=$1
+    UVC_DISPLAY_H=$2
+    UVC_DISPLAY_DIR=${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/framebased/f1/${UVC_DISPLAY_W}_${UVC_DISPLAY_H}p
+    mkdir ${UVC_DISPLAY_DIR}
+    echo $UVC_DISPLAY_W > ${UVC_DISPLAY_DIR}/wWidth
+    echo $UVC_DISPLAY_H > ${UVC_DISPLAY_DIR}/wHeight
+    echo 1000000 > ${UVC_DISPLAY_DIR}/dwDefaultFrameInterval
+    echo $((UVC_DISPLAY_W*UVC_DISPLAY_H*10)) > ${UVC_DISPLAY_DIR}/dwMinBitRate
+    echo $((UVC_DISPLAY_W*UVC_DISPLAY_H*10)) > ${UVC_DISPLAY_DIR}/dwMaxBitRate
+    echo -e "666666\n1000000\n2000000" > ${UVC_DISPLAY_DIR}/dwFrameInterval
+    echo -ne \\x48\\x32\\x36\\x34\\x00\\x00\\x10\\x00\\x80\\x00\\x00\\xaa\\x00\\x38\\x9b\\x71 > ${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/framebased/f1/guidFormat
+}
+configure_uvc_resolution_h265_native()
+{
+    UVC_DISPLAY_W=$1
+    UVC_DISPLAY_H=$2
+    UVC_DISPLAY_DIR=${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/framebased/f2/${UVC_DISPLAY_W}_${UVC_DISPLAY_H}p
+    mkdir ${UVC_DISPLAY_DIR}
+    echo $UVC_DISPLAY_W > ${UVC_DISPLAY_DIR}/wWidth
+    echo $UVC_DISPLAY_H > ${UVC_DISPLAY_DIR}/wHeight
+    echo 1000000 > ${UVC_DISPLAY_DIR}/dwDefaultFrameInterval
+    echo $((UVC_DISPLAY_W*UVC_DISPLAY_H*10)) > ${UVC_DISPLAY_DIR}/dwMinBitRate
+    echo $((UVC_DISPLAY_W*UVC_DISPLAY_H*10)) > ${UVC_DISPLAY_DIR}/dwMaxBitRate
+    echo -e "666666\n1000000\n2000000" > ${UVC_DISPLAY_DIR}/dwFrameInterval
+    echo -ne \\x48\\x32\\x36\\x35\\x00\\x00\\x10\\x00\\x80\\x00\\x00\\xaa\\x00\\x38\\x9b\\x71 > ${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/framebased/f2/guidFormat
+}
 uvc_device_config()
 {
   mkdir ${USB_FUNCTIONS_DIR}/uvc.gs6
@@ -115,6 +164,9 @@ uvc_device_config()
   ##mjpeg support config
   mkdir ${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/mjpeg/m
  # configure_uvc_resolution_mjpeg 320 240
+  configure_uvc_resolution_mjpeg_native 2592 1944
+  configure_uvc_resolution_mjpeg_native 2304 1296
+  configure_uvc_resolution_mjpeg_native 1280 1080
   configure_uvc_resolution_mjpeg 640 360
   configure_uvc_resolution_mjpeg 640 480
   configure_uvc_resolution_mjpeg 768 448
@@ -124,12 +176,18 @@ uvc_device_config()
 
   ## h.264 support config
   mkdir ${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/framebased/f1
+  configure_uvc_resolution_h264_native 2592 1944
+  configure_uvc_resolution_h264_native 2304 1296
+  configure_uvc_resolution_h264_native 1280 1080
   configure_uvc_resolution_h264 640 480
   configure_uvc_resolution_h264 1280 720
   configure_uvc_resolution_h264 1920 1080
 
   ## h.265 support config
   mkdir ${USB_FUNCTIONS_DIR}/uvc.gs6/streaming/framebased/f2
+  configure_uvc_resolution_h265_native 2592 1944
+  configure_uvc_resolution_h265_native 2304 1296
+  configure_uvc_resolution_h265_native 1280 1080
   configure_uvc_resolution_h265 640 480
   configure_uvc_resolution_h265 1280 720
   configure_uvc_resolution_h265 1920 1080
