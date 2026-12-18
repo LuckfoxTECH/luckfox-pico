@@ -57,6 +57,18 @@
 //	assigned-clock-rates = <700000000>;
 //};
 
+/**********FLASH**********/
+&sfc {
+	status = "okay";
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		spi-max-frequency = <75000000>;
+		spi-rx-bus-width = <4>;
+		spi-tx-bus-width = <1>;
+	};
+};
+
 /**********EMMC**********/
 &emmc {
 	bus-width = <8>;
@@ -114,6 +126,7 @@
 	cap-mmc-highspeed;
 	cap-sd-highspeed;
 	disable-wp;
+	broken-cd;
 	pinctrl-names = "default";
 	pinctrl-0 = <&sdmmc1m0_cmd &sdmmc1m0_clk &sdmmc1m0_bus4>;
 	status = "okay";
