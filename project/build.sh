@@ -489,7 +489,8 @@ function usage() {
 }
 
 function build_get_sdk_version() {
-	version=$(grep -m 1 -o '## V[0-9]\.[0-9]' "${SDK_ROOT_DIR}/UPDATE_LOG.md" | awk '{print $2}')
+	version=$(git -C "${SDK_ROOT_DIR}" rev-parse --short HEAD 2>/dev/null)
+	[ -n "${version}" ] || version="unknown"
 	GLOBAL_SDK_VERSION="Luckfox Pico Sdk ${version}"
 }
 
