@@ -5,13 +5,8 @@
 * 专为Luckfox Pico系列开发板提供客制化的SDK
 * 旨在为开发者提供更好的编程体验
 ## SDK 更新日志
-+ 当前版本 V1.4
-1. 更新uboot，提供rv1106使用spi_nand和emmc快速启动的支持
-2. 优化了uboot对SD卡的兼容性，减少识别SD卡失败的概率
-3. 更新内核版本为5.10.160，提高rv1106g3的npu频率
-4. 更新buildroot的镜像源，使软件包下载更加稳定
-5. 添加了自定义文件系统的支持
-6. 部分bug修复
++ 详细变更以 git commit 记录为准。
++ 后续更新以 commit 记录，commit ID 作为版本标识。
 ## SDK 使用说明
 * 推荐SDK使用系统环境为Ubuntu 22.04
 ### 安装依赖
@@ -86,20 +81,22 @@ kernelconfig       -config kernel and save defconfig"
   Lunch menu...pick the Luckfox Pico hardware version:
   选择 Luckfox Pico 硬件版本:
                 [0] RV1103_Luckfox_Pico
-                [1] RV1103_Luckfox_Pico_Mini
+                [1] RV1103_Luckfox_Pico_Mini_A / RV1103_Luckfox_Pico_Mini_B
                 [2] RV1103_Luckfox_Pico_Plus
                 [3] RV1103_Luckfox_Pico_WebBee
-                [4] RV1106_Luckfox_Pico_Pro_Max
-                [5] RV1106_Luckfox_Pico_Ultra
-                [6] RV1106_Luckfox_Pico_Ultra_W
-                [7] RV1106_Luckfox_Pico_Pi
-                [8] RV1106_Luckfox_Pico_Pi_W
-                [9] RV1106_Luckfox_Pico_86Panel
-                [10] RV1106_Luckfox_Pico_86Panel_W
-                [11] custom
-  Which would you like? [0~11][default:0]:
+                [4] RV1106_Luckfox_Pico_Pro / RV1106_Luckfox_Pico_Max
+                [5] RV1106_Luckfox_Pico_Ultra / RV1106_Luckfox_Pico_Ultra_W
+                [6] RV1106_Luckfox_Pico_Pi / RV1106_Luckfox_Pico_Pi_W / Core1106
+                [7] RV1106_Luckfox_Pico_86Panel / RV1106_Luckfox_Pico_86Panel_W
+                [8] RV1106_Luckfox_Pico_Zero
+                [9] custom
+  Which would you like? [0~9][default:0]:
   ```
 + 输出对应的Luckfox-pico硬件型号支持的存储介质,输入对应编号后进入根文件系统选项（直接回车选择序号[0]选项）
+  * RV1103_Luckfox_Pico: 仅支持 SD_CARD
+  * RV1103_Luckfox_Pico_Mini_A / Mini_B, RV1103_Luckfox_Pico_Plus, RV1103_Luckfox_Pico_WebBee, RV1106_Luckfox_Pico_Pro / Max: 支持 SD_CARD, SPI_NAND
+  * RV1106_Luckfox_Pico_Ultra / Ultra_W, RV1106_Luckfox_Pico_86Panel / 86Panel_W, RV1106_Luckfox_Pico_Zero: 仅支持 EMMC
+  * RV1106_Luckfox_Pico_Pi / Pi_W / Core1106: 支持 SPI_NAND, EMMC
 以Luckfox Pico Plus为例
   ```shell
     Lunch menu...pick the boot medium:
@@ -113,28 +110,26 @@ kernelconfig       -config kernel and save defconfig"
   ```shell
     Lunch menu...pick the system version:
     选择系统版本:
-                  [0] Buildroot(Support Rockchip official features)
+                  [0] Buildroot
 
-  Which would you like? [0~1][default:0]:
+  Which would you like? [0][default:0]:
   ```
-+ 如果需要使用旧的配置方式或者使用自定义的板级支持文件，在配置Luckfox-pico硬件型号时，选择“custom”选项
++ 如果需要使用旧的配置方式或者使用自定义的板级支持文件，在配置Luckfox-pico硬件型号时，选择“[9]custom”选项
   ```shell
   You're building on Linux
     Lunch menu...pick the Luckfox Pico hardware version:
     选择 Luckfox Pico 硬件版本:
                   [0] RV1103_Luckfox_Pico
-                  [1] RV1103_Luckfox_Pico_Mini
+                  [1] RV1103_Luckfox_Pico_Mini_A / RV1103_Luckfox_Pico_Mini_B
                   [2] RV1103_Luckfox_Pico_Plus
                   [3] RV1103_Luckfox_Pico_WebBee
-                  [4] RV1106_Luckfox_Pico_Pro_Max
-                  [5] RV1106_Luckfox_Pico_Ultra
-                  [6] RV1106_Luckfox_Pico_Ultra_W
-                  [7] RV1106_Luckfox_Pico_Pi
-                  [8] RV1106_Luckfox_Pico_Pi_W
-                  [9] RV1106_Luckfox_Pico_86Panel
-                  [10] RV1106_Luckfox_Pico_86Panel_W
-                  [11] custom
-  Which would you like? [0~11][default:0]: 11
+                  [4] RV1106_Luckfox_Pico_Pro / RV1106_Luckfox_Pico_Max
+                  [5] RV1106_Luckfox_Pico_Ultra / RV1106_Luckfox_Pico_Ultra_W
+                  [6] RV1106_Luckfox_Pico_Pi / RV1106_Luckfox_Pico_Pi_W / Core1106
+                  [7] RV1106_Luckfox_Pico_86Panel / RV1106_Luckfox_Pico_86Panel_W
+                  [8] RV1106_Luckfox_Pico_Zero
+                  [9] custom
+  Which would you like? [0~9][default:0]: 9
   ----------------------------------------------------------------
   0. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_86Panel-IPC.mk
                                boot medium(启动介质): EMMC
@@ -144,15 +139,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  1. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_86Panel_W-IPC.mk
-                               boot medium(启动介质): EMMC
-                            system version(系统版本): Buildroot
-                          hardware version(硬件版本): RV1106_Luckfox_Pico_86Panel_W
-                               application(应用场景): IPC
-  ----------------------------------------------------------------
-
-  ----------------------------------------------------------------
-  2. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Pi-IPC.mk
+  1. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Pi-IPC.mk
                                boot medium(启动介质): EMMC
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1106_Luckfox_Pico_Pi
@@ -160,15 +147,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  3. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Pi_W-IPC.mk
-                               boot medium(启动介质): EMMC
-                            system version(系统版本): Buildroot
-                          hardware version(硬件版本): RV1106_Luckfox_Pico_Pi_W
-                               application(应用场景): IPC
-  ----------------------------------------------------------------
-
-  ----------------------------------------------------------------
-  4. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Ultra-IPC.mk
+  2. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Ultra-IPC.mk
                                boot medium(启动介质): EMMC
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1106_Luckfox_Pico_Ultra
@@ -176,15 +155,15 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  5. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Ultra_W-IPC.mk
+  3. BoardConfig_IPC/BoardConfig-EMMC-Buildroot-RV1106_Luckfox_Pico_Zero-IPC.mk
                                boot medium(启动介质): EMMC
                             system version(系统版本): Buildroot
-                          hardware version(硬件版本): RV1106_Luckfox_Pico_Ultra_W
+                          hardware version(硬件版本): RV1106_Luckfox_Pico_Zero
                                application(应用场景): IPC
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  6. BoardConfig_IPC/BoardConfig-EMMC-Busybox-RV1106_Luckfox_Pico_Ultra-IPC_FASTBOOT.mk
+  4. BoardConfig_IPC/BoardConfig-EMMC-Busybox-RV1106_Luckfox_Pico_Ultra-IPC_FASTBOOT.mk
                                boot medium(启动介质): EMMC
                             system version(系统版本): Busybox
                           hardware version(硬件版本): RV1106_Luckfox_Pico_Ultra
@@ -192,7 +171,15 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  7. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico-IPC.mk
+  5. BoardConfig_IPC/BoardConfig-EMMC-Busybox-RV1106_Luckfox_Pico_Zero-IPC_FASTBOOT.mk
+                               boot medium(启动介质): EMMC
+                            system version(系统版本): Busybox
+                          hardware version(硬件版本): RV1106_Luckfox_Pico_Zero
+                               application(应用场景): IPC_FASTBOOT
+  ----------------------------------------------------------------
+
+  ----------------------------------------------------------------
+  6. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico-IPC.mk
                                boot medium(启动介质): SD_CARD
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1103_Luckfox_Pico
@@ -200,7 +187,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  8. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico_Mini-IPC.mk
+  7. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico_Mini-IPC.mk
                                boot medium(启动介质): SD_CARD
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1103_Luckfox_Pico_Mini
@@ -208,7 +195,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  9. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico_Plus-IPC.mk
+  8. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico_Plus-IPC.mk
                                boot medium(启动介质): SD_CARD
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1103_Luckfox_Pico_Plus
@@ -216,7 +203,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  10. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico_WebBee-IPC.mk
+  9. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1103_Luckfox_Pico_WebBee-IPC.mk
                                boot medium(启动介质): SD_CARD
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1103_Luckfox_Pico_WebBee
@@ -224,7 +211,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  11. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1106_Luckfox_Pico_Pro_Max-IPC.mk
+  10. BoardConfig_IPC/BoardConfig-SD_CARD-Buildroot-RV1106_Luckfox_Pico_Pro_Max-IPC.mk
                                boot medium(启动介质): SD_CARD
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1106_Luckfox_Pico_Pro_Max
@@ -232,7 +219,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  12. BoardConfig_IPC/BoardConfig-SPI_NAND-Buildroot-RV1103_Luckfox_Pico_Mini-IPC.mk
+  11. BoardConfig_IPC/BoardConfig-SPI_NAND-Buildroot-RV1103_Luckfox_Pico_Mini-IPC.mk
                                boot medium(启动介质): SPI_NAND
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1103_Luckfox_Pico_Mini
@@ -240,7 +227,7 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  13. BoardConfig_IPC/BoardConfig-SPI_NAND-Buildroot-RV1103_Luckfox_Pico_Plus-IPC.mk
+  12. BoardConfig_IPC/BoardConfig-SPI_NAND-Buildroot-RV1103_Luckfox_Pico_Plus-IPC.mk
                                boot medium(启动介质): SPI_NAND
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1103_Luckfox_Pico_Plus
@@ -248,10 +235,18 @@ kernelconfig       -config kernel and save defconfig"
   ----------------------------------------------------------------
 
   ----------------------------------------------------------------
-  14. BoardConfig_IPC/BoardConfig-SPI_NAND-Buildroot-RV1103_Luckfox_Pico_WebBee-IPC.mk
+  13. BoardConfig_IPC/BoardConfig-SPI_NAND-Buildroot-RV1103_Luckfox_Pico_WebBee-IPC.mk
                                boot medium(启动介质): SPI_NAND
                             system version(系统版本): Buildroot
                           hardware version(硬件版本): RV1103_Luckfox_Pico_WebBee
+                               application(应用场景): IPC
+  ----------------------------------------------------------------
+
+  ----------------------------------------------------------------
+  14. BoardConfig_IPC/BoardConfig-SPI_NAND-Buildroot-RV1106_Luckfox_Pico_Pi-IPC.mk
+                               boot medium(启动介质): SPI_NAND
+                            system version(系统版本): Buildroot
+                          hardware version(硬件版本): RV1106_Luckfox_Pico_Pi
                                application(应用场景): IPC
   ----------------------------------------------------------------
 
@@ -270,8 +265,10 @@ kernelconfig       -config kernel and save defconfig"
                           hardware version(硬件版本): RV1106_Luckfox_Pico_Pro_Max
                                application(应用场景): IPC_FASTBOOT
   ----------------------------------------------------------------
+
   ```
   输入对应的板级支持文件序号完成配置
+
 #### 设置 Buildroot 系统默认 WIFI 配置
 * 进入板级配置存放目录
     ```shell

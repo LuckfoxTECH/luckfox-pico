@@ -767,10 +767,16 @@ decode:
 		kfree(ext_csd);
 	else
 		vunmap(ecsd);
-	if (valid_reserved)
-		free_reserved_area(phys_to_virt(reg.start),
-				   phys_to_virt(reg.start) + resource_size(&reg),
-				   -1, "memory-region-ecsd");
+	if (valid_reserved) {
+		static bool ecsd_freed;
+
+		if (!ecsd_freed) {
+			ecsd_freed = true;
+			free_reserved_area(phys_to_virt(reg.start),
+					   phys_to_virt(reg.start) + resource_size(&reg),
+					   -1, "memory-region-ecsd");
+		}
+	}
 #else
 	kfree(ext_csd);
 #endif

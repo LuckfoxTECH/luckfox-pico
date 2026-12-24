@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2024 Rockchip Electronics Co., Ltd.
+ */
+
+/dts-v1/;
+
+// SENSOR_MIA1321 SENSOR_IMX415
+#define SENSOR_IMX415
+
+#include "rv1106.dtsi"
+#include "rv1106-evb.dtsi"
+#include "rv1106-thunder-boot-emmc.dtsi"
+#include <dt-bindings/input/input.h>
+
+&memory {
+	reg = <0x00000000 0x10000000>;
+};
+
+/ {
+	model = "Luckfox Pico Zero";
+	compatible = "rockchip,rv1103g-38x38-ipc-v10", "rockchip,rv1106g3";
+	chosen {
+		bootargs = "loglevel=0 rootfstype=erofs rootflags=dax console=ttyFIQ0 root=/dev/rd0 snd_soc_core.prealloc_buffer_size_kbytes=16 coherent_pool=0 driver_async_probe=dwmmc_rockchip";
+	};
+
+	vcc_1v8: vcc-1v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_1v8";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+	};
+
+	vcc_3v3: vcc-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+
+	/* Zero board: fixed vdd_arm, not the Ultra pwm-regulator */
+	vdd_arm: vdd-arm {
+		compatible = "regulator-fixed";
+		regulator-name = "vdd_arm";
+		regulator-min-microvolt = <800000>;
+		regulator-max-microvolt = <1000000>;
+		regulator-init-microvolt = <900000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	leds: leds {
+		compatible = "gpio-leds";
+		work_led: work {
+			gpios = <&gpio3 RK_PC6 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "activity";
+			default-state = "on";
+		};
+	};
+
+	acodec_sound: acodec-sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "rv1106-acodec";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,cpu {
+			sound-dai = <&i2s0_8ch>;
+		};
+		simple-audio-card,codec {
+			sound-dai = <&acodec>;
+		};
+	};
+
+	dsm_sound: dsm-sound {
+		status = "disabled";
+		compatible = "simple-audio-card";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,name = "rockchip,dsm-sound";
+		simple-audio-card,bitclock-master = <&sndcodec>;
+		simple-audio-card,frame-master = <&sndcodec>;
+		sndcpu: simple-audio-card,cpu {
+			sound-dai = <&i2s0_8ch>;
+		};
+		sndcodec: simple-audio-card,codec {
+			sound-dai = <&dsm>;
+		};
+	};
+
+#if defined(SENSOR_MIA1321)
+	out_osc_mia1321: out-osc-mia1321 {
+		compatible = "fixed-clock";
+		clock-output-names = "out-osc-mia1321";
+		clock-frequency = <26000000>;
+		#clock-cells = <0>;
+	};
+#else /* SENSOR_IMX415 */
+	out_osc_imx415: out-osc-imx415 {
+		compatible = "fixed-clock";
+		clock-output-names = "out-osc-imx415";
+		clock-frequency = <37125000>;
+		#clock-cells = <0>;
+	};
+#endif
+
+	reserved-memory {
+		linux,cma {
+			status = "okay";
+			compatible = "shared-dma-pool";
+			inactive;
+			reusable;
+			size = <0xA00000>;	/* 10M, RK_BOOTARGS_CMA_SIZE overrides it */
+			linux,cma-default;
+		};
+	};
+};
+
+/***************************** audio ********************************/
+&i2s0_8ch {
+	#sound-dai-cells = <0>;
+	status = "okay";
+};
+
+&acodec {
+	#sound-dai-cells = <0>;
+	status = "okay";
+};
+
+&dsm {
+	status = "disabled";
+};
+
+&cpu0 {
+	cpu-supply = <&vdd_arm>;
+};
+
+&saradc {
+	status = "okay";
+	vref-supply = <&vcc_1v8>;
+};
+
+/***************************** emmc *******************************/
+&emmc {
+	bus-width = <8>;
+	cap-mmc-highspeed;
+	non-removable;
+	rockchip,default-sample-phase = <90>;
+	no-sdio;
+	no-sd;
+	post-power-on-delay-ms = <0>;
+	status = "okay";
+};
+
+/***************************** csi ********************************/
+&csi2_dphy_hw {
+	status = "okay";
+};
+
+&csi2_dphy0 {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/*
+		 * MIA1321 uses dphy input0 (endpoint@0).
+		 * Do NOT use input1: rkisp then reports
+		 * "No link between dphy and sensor".
+		 */
+		port@0 {
+			reg = <0>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			csi_dphy_input0: endpoint@0 {
+				reg = <0>;
+#if defined(SENSOR_IMX415)
+				remote-endpoint = <&imx415_out>;
+				data-lanes = <1 2 3 4>;
+#else
+				remote-endpoint = <&mia1321_out>;
+				data-lanes = <1 2>;
+#endif
+			};
+		};
+
+		port@1 {
+			reg = <1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			csi_dphy_output: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&mipi_csi2_input>;
+			};
+		};
+	};
+};
+
+&mipi0_csi2 {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			mipi_csi2_input: endpoint@1 {
+				reg = <1>;
+				remote-endpoint = <&csi_dphy_output>;
+			};
+		};
+
+		port@1 {
+			reg = <1>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			mipi_csi2_output: endpoint@0 {
+				reg = <0>;
+				remote-endpoint = <&cif_mipi_in>;
+			};
+		};
+	};
+};
+
+&rkcif {
+	status = "okay";
+};
+
+&rkcif_mipi_lvds {
+	status = "okay";
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&mipi_pins>;
+	port {
+		/* MIPI CSI-2 endpoint */
+		cif_mipi_in: endpoint {
+			remote-endpoint = <&mipi_csi2_output>;
+		};
+	};
+};
+
+&rkcif_mipi_lvds_sditf {
+	status = "okay";
+
+	port {
+		/* MIPI CSI-2 endpoint */
+		mipi_lvds_sditf: endpoint {
+			remote-endpoint = <&isp_in>;
+		};
+	};
+};
+
+&rkisp {
+	status = "okay";
+#if defined(SENSOR_IMX415)
+	rockchip,unite-en;
+#endif
+};
+
+&rkisp_vir0 {
+	status = "okay";
+
+	port@0 {
+		isp_in: endpoint {
+			remote-endpoint = <&mipi_lvds_sditf>;
+		};
+	};
+};
+
+/***************************** sensor *****************************/
+&i2c4 {
+	status = "okay";
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c4m2_xfer>;
+
+#if defined(SENSOR_MIA1321)
+	mia1321: mia1321@60 {
+		compatible = "imagedesign,mia1321";
+		reg = <0x60>;
+		clocks = <&out_osc_mia1321>;
+		clock-names = "xvclk";
+		reset-gpios = <&gpio3 RK_PC5 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_io_1>;
+		rockchip,camera-module-index = <0>;
+		rockchip,camera-module-facing = "back";
+		rockchip,camera-module-name = "MIA1321";
+		rockchip,camera-module-lens-name = "30IRC-F16";
+		port {
+			mia1321_out: endpoint {
+				remote-endpoint = <&csi_dphy_input0>;
+				data-lanes = <1 2>;
+			};
+		};
+	};
+#else /* SENSOR_IMX415 */
+	imx415: imx415@37 {
+		compatible = "sony,imx415";
+		reg = <0x37>;
+		clocks = <&out_osc_imx415>;
+		clock-names = "xvclk";
+		reset-gpios = <&gpio3 RK_PC5 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam_io_1>;
+		rockchip,camera-module-index = <0>;
+		rockchip,camera-module-facing = "back";
+		rockchip,camera-module-name = "CMK-OT2022-PX1";
+		rockchip,camera-module-lens-name = "IR0147-36IRC-8M-F20";
+		port {
+			imx415_out: endpoint {
+				remote-endpoint = <&csi_dphy_input0>;
+				data-lanes = <1 2 3 4>;
+			};
+		};
+	};
+#endif
+};
+
+&pinctrl {
+	cam {
+		cam_io_1: cam-io-1 {
+			rockchip,pins = <3 RK_PC5 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};
+
+/***************************** ethernet ****************************/
+&gmac {
+	status = "okay";
+};
+
+/***************************** fiq ********************************/
+&fiq_debugger {
+	status = "okay";
+	rockchip,baudrate = <115200>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart2m1_xfer>;
+};
+
+/***************************** usb ********************************/
+&usbdrd_dwc3 {
+	extcon = <&u2phy>;
+	dr_mode = "peripheral";
+	status = "okay";
+};
+
+/***************************** other ******************************/
+&mailbox {
+	status = "okay";
+};
+
+/********************** thunder-boot ******************************/
+&thunder_boot_service {
+	status = "okay";
+};
+
+&rkisp_thunderboot {
+	status = "disabled";
+	reg = <0x00860000 0x2820000>;
+};
+
+&rkisp_vir0 {
+	/delete-property/ memory-region-thunderboot;
+};
+
+&ramdisk_r {
+	reg = <0x3080000 (18 * 0x00100000)>;
+};
+
+&ramdisk_c {
+	reg = <0x4280000 (8 * 0x00100000)>;
+};

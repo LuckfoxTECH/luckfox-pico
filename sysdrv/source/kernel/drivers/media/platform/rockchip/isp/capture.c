@@ -1647,7 +1647,7 @@ static void rkisp_stream_fast(struct work_struct *work)
 		container_of(work, struct rkisp_capture_device, fast_work);
 	struct rkisp_stream *stream = &cap_dev->stream[0];
 	struct rkisp_device *ispdev = cap_dev->ispdev;
-	struct v4l2_subdev *sd = ispdev->active_sensor->sd;
+	struct v4l2_subdev *sd;
 	int ret;
 
 	if (ispdev->isp_ver != ISP_V32)
@@ -1658,6 +1658,13 @@ static void rkisp_stream_fast(struct work_struct *work)
 	mutex_unlock(&ispdev->hw_dev->dev_lock);
 	if (ispdev->tb_head.complete != RKISP_TB_OK)
 		return;
+	if (!ispdev->active_sensor) {
+		dev_info(ispdev->dev, "%s: no active sensor, skip fast stream\n",
+			 __func__);
+		ispdev->is_thunderboot = false;
+		return;
+	}
+	sd = ispdev->active_sensor->sd;
 	ret = v4l2_pipeline_pm_get(&stream->vnode.vdev.entity);
 	if (ret < 0) {
 		dev_err(ispdev->dev, "%s PM get fail:%d\n", __func__, ret);

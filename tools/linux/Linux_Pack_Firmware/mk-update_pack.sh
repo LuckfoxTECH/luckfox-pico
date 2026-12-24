@@ -145,7 +145,12 @@ function get_partition_names()
 		part_size=`echo $part | cut -d '@' -f1`
 		part_name=`echo $part | cut -d '(' -f2|cut -d ')' -f1`
 
-		[[ $part_size =~ "-" ]] && continue
+		if [[ $part_size =~ "-" ]]; then
+			if [ ! -f "$IMAGE_PATH/${part_name}.img" ]; then
+				continue
+			fi
+		fi
+
 		PARTITIONS="$part_name,$PARTITIONS"
 	done
 	IFS=

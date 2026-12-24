@@ -222,6 +222,12 @@ static ret_err_t start_stream(rk_device *dev, struct config_param *param)
     }
 
     subdev = ((struct rk_isp_dev *)dev->user_data)->subdev;
+    if (!subdev)
+    {
+        STREAM_INFO("no camera subdev bound, thunderboot handover disabled\n");
+        rk_device_close(dev);
+        return RET_SYS_ERROR;
+    }
     options.pixformat.pixelformat = V4L2_PIX_FMT_NV12;
     options.pixformat.width = subdev->info.mbus_fmt.width;
     options.pixformat.height = subdev->info.mbus_fmt.height;
@@ -453,6 +459,17 @@ OUT:
     stop_stream(dev, param, is_normal);
 
 #ifndef RT_USING_RK_AOV
+    /*
+     * No camera driver is bound on this board (generic handover build), so
+     * there is no sensor register to update before the ARM core takes over.
+     */
+    subdev = ((struct rk_isp_dev *)dev->user_data)->subdev;
+    if (!subdev)
+    {
+        STREAM_INFO("no camera subdev, skip sensor handover\n");
+        return RT_EOK;
+    }
+
     //TODO switch sensor resolution and set exposure
     if (param->sensor.width && param->sensor.height)
     {
@@ -464,7 +481,6 @@ OUT:
         mbus_fmt.width = TARGET_WIDTH;
         mbus_fmt.height = TARGET_HEIGHT;
     }
-    subdev = ((struct rk_isp_dev *)dev->user_data)->subdev;
     rt_device_control(&subdev->parent,
                       RK_DEVICE_CTRL_CAMERA_SET_FORMAT,
                       &mbus_fmt);

@@ -170,19 +170,19 @@ function choose_target_board() {
 
 	echo "${space8}${space8}[${LUNCH_NUM}] RV1103_Luckfox_Pico"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
-	echo "${space8}${space8}[${LUNCH_NUM}] RV1103_Luckfox_Pico_Mini"
+	echo "${space8}${space8}[${LUNCH_NUM}] RV1103_Luckfox_Pico_Mini_A / RV1103_Luckfox_Pico_Mini_B"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
 	echo "${space8}${space8}[${LUNCH_NUM}] RV1103_Luckfox_Pico_Plus"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
 	echo "${space8}${space8}[${LUNCH_NUM}] RV1103_Luckfox_Pico_WebBee"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
-	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_Pro_Max"
+	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_Pro / RV1106_Luckfox_Pico_Max"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
-	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_Ultra"
+	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_Ultra / RV1106_Luckfox_Pico_Ultra_W"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
-	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_Pi"
+	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_Pi / RV1106_Luckfox_Pico_Pi_W / Core1106"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
-	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_86Panel"
+	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_86Panel / RV1106_Luckfox_Pico_86Panel_W"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
 	echo "${space8}${space8}[${LUNCH_NUM}] RV1106_Luckfox_Pico_Zero"
 	LUNCH_NUM=$((LUNCH_NUM + 1))
@@ -270,7 +270,8 @@ function choose_target_board() {
 
 	range_sd_card=(0)
 	range_sd_card_spi_nand=(1 2 3 4)
-	range_emmc=(5 6 7 8)
+	range_emmc=(5 7 8)
+	range_emmc_spi_nand=(6)
 
 	if __IS_IN_ARRAY "$HW_INDEX" "${range_sd_card[@]}"; then
 		echo "${space8}${space8}[0] SD_CARD"
@@ -285,6 +286,11 @@ function choose_target_board() {
 		echo "${space8}${space8}[0] EMMC"
 		read -p "Which would you like? [0][default:0]: " BM_INDEX
 		MAX_BM_INDEX=0
+	elif __IS_IN_ARRAY "$HW_INDEX" "${range_emmc_spi_nand[@]}"; then
+		echo "${space8}${space8}[0] SPI_NAND"
+		echo "${space8}${space8}[1] EMMC"
+		read -p "Which would you like? [0~1][default:0]: " BM_INDEX
+		MAX_BM_INDEX=1
 	else
 		echo "Invalid HW_INDEX: $HW_INDEX"
 		exit 1
@@ -335,8 +341,11 @@ function choose_target_board() {
 	fi
 
 	# EMMC
-	if (("$HW_INDEX" >= range_emmc[0] && "$HW_INDEX" <= range_emmc[${#range_emmc[@]} - 1])); then
+	if __IS_IN_ARRAY "$HW_INDEX" "${range_emmc[@]}"; then
 		BM_INDEX=$BM_INDEX+2 #EMMC
+	fi
+	if __IS_IN_ARRAY "$HW_INDEX" "${range_emmc_spi_nand[@]}"; then
+		BM_INDEX=$BM_INDEX+1
 	fi
 
 	RK_BUILD_TARGET_BOARD="BoardConfig_IPC/BoardConfig-${LF_BOOT_MEDIA[$BM_INDEX]}-${LF_SYSTEM[$SYS_INDEX]}-${LF_HARDWARE[$HW_INDEX]}-IPC.mk"
@@ -480,7 +489,8 @@ function usage() {
 }
 
 function build_get_sdk_version() {
-	version=$(grep -m 1 -o '## V[0-9]\.[0-9]' "${SDK_ROOT_DIR}/UPDATE_LOG.md" | awk '{print $2}')
+	version=$(git -C "${SDK_ROOT_DIR}" rev-parse --short HEAD 2>/dev/null)
+	[ -n "${version}" ] || version="unknown"
 	GLOBAL_SDK_VERSION="Luckfox Pico Sdk ${version}"
 }
 
@@ -2238,6 +2248,16 @@ function build_mkimg() {
 				overhead_bytes=$((128 * 1024 * 1024))
 				min_bytes=$((128 * 1024 * 1024))
 				part_size=$((src_bytes + reserve_bytes + meta_bytes + overhead_bytes))
+				[ $((part_size)) -ge $((min_bytes)) ] || part_size=$min_bytes
+				msg_warn "Partition [$part_name] is growup (-), use $((part_size / 1024 / 1024))MB to generate ${part_name}.img"
+			elif [ "$fs_type" = "ubifs" ]; then
+				src_real=$(realpath -e "$src" 2>/dev/null || readlink -f "$src" 2>/dev/null || echo "$src")
+				src_bytes=$(du -sb "$src_real" 2>/dev/null | awk '{print $1}')
+				[ -n "$src_bytes" ] || src_bytes=0
+				reserve_bytes=$((src_bytes / 20))
+				overhead_bytes=$((128 * 1024 * 1024))
+				min_bytes=$((64 * 1024 * 1024))
+				part_size=$((src_bytes + reserve_bytes + overhead_bytes))
 				[ $((part_size)) -ge $((min_bytes)) ] || part_size=$min_bytes
 				msg_warn "Partition [$part_name] is growup (-), use $((part_size / 1024 / 1024))MB to generate ${part_name}.img"
 			else

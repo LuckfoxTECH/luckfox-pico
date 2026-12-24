@@ -25,7 +25,7 @@ export RK_KERNEL_DTS=rv1103g-luckfox-pico-webbee.dts
 export RK_BOOT_MEDIUM=sd_card
 
 # Uboot defconfig fragment
-export RK_UBOOT_DEFCONFIG_FRAGMENT=rk-emmc.config
+export RK_UBOOT_DEFCONFIG_FRAGMENT=rk-sfc.config
 
 # specify post.sh for delete/overlay files
 # export RK_PRE_BUILD_OEM_SCRIPT=rv1103-spi_nor-post.sh

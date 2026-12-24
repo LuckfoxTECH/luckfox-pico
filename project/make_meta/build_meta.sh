@@ -235,7 +235,7 @@ if [ ! "$rk_tiny_meta" = "y" ]; then
 		META_APP_PARAMETER=""
 	fi
 
-	support_sensors="os02k10 sc301iot sc501ai sc230ai sc200ai sc3338 sc4336 gc2093 gc3003 sc231hai sc2336p"
+	support_sensors="os02k10 sc301iot sc501ai sc230ai sc200ai sc3338 sc4336 gc2093 gc3003 sc231hai sc2336p mis5001 mia1321 imx415"
 
 	for item in $support_sensors; do
 		if [ -n "${SENSOR_IQ_BIN}" ]; then

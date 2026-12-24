@@ -13,57 +13,68 @@ function remove_data()
 		find "$RK_PROJECT_PACKAGE_ROOTFS_DIR/oem/usr/lib" ! -regex $delete_except -delete
 
 		local unused_in_oem=(\
-			# wifi ko
-			# "usr/ko/cfg80211.ko" \
-			# "usr/ko/gf128mul.ko" \
-			# "usr/ko/ctr.ko"  \
-			# "usr/ko/libaes.ko" \
-			# "usr/ko/sha256_generic.ko" \
-			# "usr/ko/aes_generic.ko" \
-			# "usr/ko/ccm.ko" \
-			# "usr/ko/libarc4.ko" \
-			# "usr/ko/cmac.ko" \
-			# "usr/ko/mac80211.ko" \
-			# "usr/ko/ghash-generic.ko" \
-			# "usr/ko/libsha256.ko" \
-			# "usr/ko/gcm.ko" \
+			# wifi ko (RK_ENABLE_WIFI not set for fastboot)
+			"usr/ko/8188fu.ko" \
+			"usr/ko/8189fs.ko" \
+			"usr/ko/aic8800_bsp.ko" \
+			"usr/ko/aic8800_btlpm.ko" \
+			"usr/ko/aic8800_fdrv.ko" \
+			"usr/ko/aic8800_netdrv.ko" \
+			"usr/ko/aic_load_fw.ko" \
+			"usr/ko/atbm603x_.ko" \
+			"usr/ko/atbm6041_wifi_sdio.ko" \
+			"usr/ko/ssv6115.ko" \
+			"usr/ko/ssv6x5x.ko" \
+			"usr/ko/hichannel.ko" \
+			"usr/ko/cfg80211.ko" \
+			"usr/ko/mac80211.ko" \
+			"usr/ko/ccm.ko" \
+			"usr/ko/cmac.ko" \
+			"usr/ko/gcm.ko" \
+			"usr/ko/gf128mul.ko" \
+			"usr/ko/ghash-generic.ko" \
+			"usr/ko/libaes.ko" \
+			"usr/ko/libarc4.ko" \
+			"usr/ko/ctr.ko" \
+			"usr/ko/aes_generic.ko" \
+			# wifi fw dirs
+			"usr/ko/aic_fw" \
+			"usr/ko/aic8800dc_fw" \
 			# vendor_storage ko
 			"usr/ko/rk_vendor_storage.ko" \
 			"usr/ko/mtd_vendor_storage.ko" \
 			# rve.ko
 			"usr/ko/rve.ko" \
-			# emmc flash
+			# emmc flash (spi_nand uses ubifs, no ext4 needed)
 			"usr/ko/jbd2.ko" \
 			"usr/ko/mbcache.ko" \
 			"usr/ko/crc16.ko" \
 			"usr/ko/ext4.ko" \
-			# unuesd scripts
-			"usr/ko/*.sh" \
-			# unused data files
-			"usr/lib/*.data" \
-			# oem 
-			"/oem/usr/lib/*.so*" \
-			"/oem/usr/lib/*.md" \
-			"/oem/usr/lib/librkdemuxer.so" \
-			"/oem/usr/bin/j2s4b_dev" \
+			# unused tools
+			"usr/bin/j2s4b_dev" \
 			)
 
 		for i in ${unused_in_oem[@]}
 		do
-			if [ -f $RK_PROJECT_PACKAGE_ROOTFS_DIR/$i ] ;then 
+			if [ -e $RK_PROJECT_PACKAGE_ROOTFS_DIR/oem/$i ] ;then
 				rm -rf $RK_PROJECT_PACKAGE_ROOTFS_DIR/oem/$i
 			fi
 		done
+		# remove wifi load scripts (glob)
+		rm -f $RK_PROJECT_PACKAGE_ROOTFS_DIR/oem/usr/ko/*.sh
 	fi
 
 	local unused_in_rootfs=(\
+		"bin/gdb" \
+		"bin/gdb-add-index" \
+		"bin/gdbserver" \
+		"bin/gcore" \
+		"usr/bin/adbd" \
 		"lib/libatomic.so*" \
-		"etc/iqfiles/*" \
 		"etc/services" \
 		"etc/protocols"  \
 		"lib/libstdc++.so.6.0.25-gdb.py" \
 		"lib/libitm.so*" \
-		"usr/share/udhcpc" \
 		"usr/bin/flash*" \
 		"usr/bin/dnsmasq" \
 		"usr/bin/hostapd" \
@@ -74,7 +85,7 @@ function remove_data()
 
 	for i in ${unused_in_rootfs[@]}
 	do
-		if [ -f $RK_PROJECT_PACKAGE_USERDATA_DIR/$i ] ;then 	
+		if [ -e "$RK_PROJECT_PACKAGE_ROOTFS_DIR/$i" ] ;then
 			rm -rf $RK_PROJECT_PACKAGE_ROOTFS_DIR/$i
 		fi
 	done
@@ -103,6 +114,11 @@ function rewrite_script() {
 	rm $RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S21appinit*
 	rm $RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/S20urandom*
 
+	local fb_comment="#"
+	case " $RK_APP_TYPE " in
+	*" RK_FASTBOOT_SERVER "*) fb_comment="" ;;
+	esac
+
 	# rewite rcS
 	cat >$RK_PROJECT_PACKAGE_ROOTFS_DIR/etc/init.d/rcS <<EOF
 #!/bin/sh
@@ -113,9 +129,9 @@ if [ -f "/etc/profile.d/RkEnv.sh" ]; then
 fi
 
 echo "start server" > /dev/kmsg
-test -n "\$persist_camera_engine_log" && \
-	fastboot_server &>/tmp/rkaiq0.log || \
-	fastboot_server &>/tmp/fastboot_dbg.log &
+$fb_comment test -n "\$persist_camera_engine_log" && \
+$fb_comment 	fastboot_server &>/tmp/rkaiq0.log || \
+$fb_comment 	fastboot_server &>/tmp/fastboot_dbg.log &
 
 cd /oem/usr/ko
 test ! -f jbd2.ko || insmod jbd2.ko
@@ -142,8 +158,11 @@ test ! -f phy-rockchip-inno-usb2.ko || insmod phy-rockchip-inno-usb2.ko
 #test ! -f configfs.ko || insmod configfs.ko
 test ! -f libcomposite.ko || insmod libcomposite.ko
 test ! -f usb_f_uvc.ko || insmod usb_f_uvc.ko
-#usb_config.sh &
 
+# persistent eth0 MAC: RV1106 GMAC has no MAC in efuse, so the kernel
+# generates a random one every boot. Restore it from /userdata/ethadd.txt
+# BEFORE eth0 goes up (must block until _S20linkmount has mounted /userdata).
+[ -x /etc/init.d/S11ethmac ] && /etc/init.d/S11ethmac start
 ifconfig eth0 up
 #rndis.sh
 

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "smart_door.h"
+#include "smart_door_runtime.h"
 
 typedef struct RKCodecExtension{
     RK_CODEC_ID_E enRkCodecId;
@@ -273,12 +274,10 @@ RK_S32 smart_door_create_venc(SMART_DOOR_VENC_CFG stVencCfg) {
     pthread_t               getStreamThread[VENC_MAX_CHN_NUM];
     pthread_t               forceIdrThread[VENC_MAX_CHN_NUM];
 
-#if VIDEO_CHN0_WORKING
-    if (stVencCfg.u32ChnId == 0) {
+    if (smart_door_video_chn0_working() && stVencCfg.u32ChnId == 0) {
         RK_LOGI("%s skip for channel %d", __func__, stVencCfg.u32ChnId);
         return RK_SUCCESS;
     }
-#endif
 
     memset(&stAttr, 0, sizeof(VENC_CHN_ATTR_S));
     memset(&stRecvParam, 0, sizeof(VENC_RECV_PIC_PARAM_S));
@@ -494,12 +493,10 @@ RK_S32 smart_door_destroy_venc(SMART_DOOR_VENC_CFG stVencCfg) {
     if (stVencCfg.pGetStreamThread)
         pthread_join(stVencCfg.pGetStreamThread, RK_NULL);
 
-#if VIDEO_CHN0_WORKING
-    if (stVencCfg.u32ChnId == 0) {
+    if (smart_door_video_chn0_working() && stVencCfg.u32ChnId == 0) {
         RK_LOGI("%s skip for channel %d", __func__, stVencCfg.u32ChnId);
         return RK_SUCCESS;
     }
-#endif
 
     s32Ret = RK_MPI_VENC_StopRecvFrame(u32Ch);
     if (s32Ret != RK_SUCCESS) {

@@ -445,8 +445,8 @@ void *rkaiq_3a(char *sensor_name, bool is_multi_cam)
             continue;
         }
 
-        // only matches sensor_name
-        if(strstr(media_infos.sensor_entity_name, sensor_name)) {
+        if (sensor_name == NULL ||
+            strstr(media_infos.sensor_entity_name, sensor_name)) {
             media_infos.available = 1;
             DBG("sensor name: %s\n", media_infos.sensor_entity_name);
             break;

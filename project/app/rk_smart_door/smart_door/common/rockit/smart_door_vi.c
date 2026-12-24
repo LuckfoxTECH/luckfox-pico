@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "smart_door.h"
+#include "smart_door_runtime.h"
 #include "isp.h"
 
 RK_S32 smart_door_init_vi(SMART_DOOR_VI_CFG *stViCfg) {
@@ -22,12 +23,10 @@ RK_S32 smart_door_init_vi(SMART_DOOR_VI_CFG *stViCfg) {
 RK_S32 smart_door_create_vi(SMART_DOOR_VI_CFG stViCfg) {
     RK_S32 s32Ret = RK_FAILURE;
 
-#if VIDEO_CHN0_WORKING
-    if (stViCfg.channelId == 0) {
+    if (smart_door_video_chn0_working() && stViCfg.channelId == 0) {
         RK_LOGI("%s skip for channel %d", __func__, stViCfg.channelId);
         return RK_SUCCESS;
     }
-#endif
 
     s32Ret = RK_MPI_VI_GetDevAttr(stViCfg.devId, &stViCfg.stDevAttr);
     if (s32Ret == RK_ERR_VI_NOT_CONFIG) {
@@ -180,12 +179,10 @@ RK_S32 smart_door_vi_release_frame(SMART_DOOR_VI_CFG *vi_cfg) {
 RK_S32 smart_door_destroy_vi(SMART_DOOR_VI_CFG stViCfg) {
     RK_S32 s32Ret = RK_FAILURE;
 
-#if VIDEO_CHN0_WORKING
-    if (stViCfg.channelId == 0) {
+    if (smart_door_video_chn0_working() && stViCfg.channelId == 0) {
         RK_LOGI("%s skip for channel %d", __func__, stViCfg.channelId);
         return RK_SUCCESS;
     }
-#endif
 
     if (stViCfg.bIfIspGroupInit) {
         s32Ret = RK_MPI_VI_DisableChnExt(stViCfg.pipeId, stViCfg.channelId);

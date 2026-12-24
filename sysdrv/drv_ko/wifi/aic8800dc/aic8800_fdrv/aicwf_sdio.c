@@ -65,6 +65,12 @@ struct proc_dir_entry *wifi_suspend_node;
 int tx_aggr_counter = 32;
 module_param_named(tx_aggr_counter, tx_aggr_counter, int, 0644);
 
+int tx_err_max = 8;
+module_param_named(tx_err_max, tx_err_max, int, 0644);
+
+#define SDIO_FC_STALL_MAX 3
+
+
 #ifdef CONFIG_TX_NETIF_FLOWCTRL
 int tx_fc_low_water = AICWF_SDIO_TX_LOW_WATER;
 module_param_named(tx_fc_low_water, tx_fc_low_water, int, 0644);
@@ -410,6 +416,80 @@ int aicwf_sdio_flow_ctrl(struct aic_sdio_dev *sdiodev)
 	return ret;
 }
 
+static inline bool aicwf_sdio_bus_errno(int err)
+{
+	switch (err) {
+	case -EIO:
+	case -EILSEQ:
+	case -ETIMEDOUT:
+	case -EBUSY:
+	case -ENODEV:
+	case -ESHUTDOWN:
+		return true;
+	default:
+		return false;
+	}
+}
+
+static bool aicwf_sdio_slave_alive(struct aic_sdio_dev *sdiodev)
+{
+	int ret;
+	u8 val = 0;
+
+	if (!sdiodev || !sdiodev->func || !sdiodev->func->card)
+		return false;
+
+	/*
+	 * 0 means the register read itself succeeded, i.e. the slave still
+	 * answers on the bus. The value read into val is irrelevant here.
+	 */
+	ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.intr_config_reg, &val);
+	if (ret == 0)
+		return true;
+
+	return false;
+}
+
+static bool aicwf_sdio_tx_error(struct aic_sdio_dev *sdiodev, int err)
+{
+	struct aicwf_bus *bus_if = sdiodev->bus_if;
+	int limit = tx_err_max > 0 ? tx_err_max : 1;
+	int cnt;
+	bool dead;
+
+	atomic_inc(&sdiodev->tx_err_total);
+	cnt = atomic_inc_return(&sdiodev->tx_err_cnt);
+
+	sdio_err("sdio bus error %d (consecutive %d/%d)\n", err, cnt,
+		    limit);
+
+	dead = (cnt >= limit);
+
+	if (!dead && cnt >= 2 && !aicwf_sdio_slave_alive(sdiodev)) {
+		sdio_err("slave stopped answering register reads, stopping bus\n");
+		dead = true;
+	}
+
+	if (!dead)
+		return false;
+
+	sdio_err("bus unusable after %d consecutive errors (total %d), TX halted; reload aic8800_fdrv to recover\n",
+		 cnt, atomic_read(&sdiodev->tx_err_total));
+
+	if (bus_if) {
+		bus_if->state = BUS_DOWN_ST;
+		complete_all(&bus_if->bustx_trgg);
+		complete_all(&bus_if->busrx_trgg);
+	}
+
+	return true;
+}
+
+static inline void aicwf_sdio_tx_ok(struct aic_sdio_dev *sdiodev)
+{
+	atomic_set(&sdiodev->tx_err_cnt, 0);
+}
+
 int aicwf_sdio_send_pkt(struct aic_sdio_dev *sdiodev, u8 *buf, uint count)
 {
 	int ret = 0;
@@ -418,6 +498,11 @@ int aicwf_sdio_send_pkt(struct aic_sdio_dev *sdiodev, u8 *buf, uint count)
 	ret = sdio_writesb(sdiodev->func, sdiodev->sdio_reg.wr_fifo_addr, buf,
 			   count);
 	sdio_release_host(sdiodev->func);
+
+	if (ret < 0 && aicwf_sdio_bus_errno(ret))
+		aicwf_sdio_tx_error(sdiodev, ret);
+	else if (ret == 0)
+		aicwf_sdio_tx_ok(sdiodev);
 
 	return ret;
 }
@@ -1822,9 +1907,10 @@ static void aicwf_sdio_bus_stop(struct device *dev)
 
 	bus_if->state = BUS_DOWN_ST;
 	if (sdiodev->tx_priv) {
-		ret = down_interruptible(&sdiodev->tx_priv->txctl_sema);
+		ret = down_timeout(&sdiodev->tx_priv->txctl_sema,
+				   msecs_to_jiffies(2000));
 		if (ret)
-			AICWFDBG(LOGERROR, "down txctl_sema fail\n");
+			sdio_err("down txctl_sema timeout\n");
 	}
 
 #if defined(CONFIG_SDIO_PWRCTRL)
@@ -2047,12 +2133,34 @@ static void aicwf_sdio_tx_process(struct aic_sdio_dev *sdiodev)
 				break;
 			sdiodev->tx_priv->fw_avail_bufcnt =
 				aicwf_sdio_flow_ctrl(sdiodev);
+			if (sdiodev->tx_priv->fw_avail_bufcnt <=
+			    DATA_FLOW_CTRL_THRESH) {
+				sdiodev->tx_fc_stall++;
+				sdio_err("fw returned no free tx buffer (%d/%d)\n",
+					    sdiodev->tx_fc_stall,
+					    SDIO_FC_STALL_MAX);
+				if (sdiodev->tx_fc_stall >= SDIO_FC_STALL_MAX) {
+					sdiodev->tx_fc_stall = 0;
+					if (!aicwf_sdio_slave_alive(sdiodev)) {
+						aicwf_sdio_tx_error(sdiodev,
+								    -ETIMEDOUT);
+					} else {
+						sdio_err("fw has not returned any tx buffer, TX may stay stuck; bring the interface down and up to reset the firmware\n");
+					}
+				}
+				break;
+			}
+			sdiodev->tx_fc_stall = 0;
 		} else {
+			sdiodev->tx_fc_stall = 0;
 			if (sdiodev->tx_priv->cmd_txstate) {
 				aicwf_sdio_send(sdiodev->tx_priv, 1);
 				break;
 			} else {
-				aicwf_sdio_send(sdiodev->tx_priv, 0);
+				err = aicwf_sdio_send(sdiodev->tx_priv, 0);
+				if (err < 0 && aicwf_sdio_bus_errno(err)) {
+					break;
+				}
 			}
 		}
 	}
@@ -2175,6 +2283,7 @@ int aicwf_sdio_send(struct aicwf_tx_priv *tx_priv, u8 txnow)
 	struct sk_buff *pkt;
 	struct aic_sdio_dev *sdiodev = tx_priv->sdiodev;
 	u32 aggr_len = 0;
+	int ret = 0;
 #ifdef CONFIG_TX_NETIF_FLOWCTRL
 	unsigned long flags;
 #endif
@@ -2211,10 +2320,10 @@ int aicwf_sdio_send(struct aicwf_tx_priv *tx_priv, u8 txnow)
 		if (atomic_read(&tx_priv->aggr_count) > 0) {
 			tx_priv->fw_avail_bufcnt -=
 				atomic_read(&tx_priv->aggr_count);
-			aicwf_sdio_aggr_send(
-				tx_priv); //send and check the next pkt;
+			//send and check the next pkt;
+			ret = aicwf_sdio_aggr_send(tx_priv);
 		}
-		return 0;
+		return ret;
 	} else {
 		spin_lock_bh(&sdiodev->tx_priv->txqlock);
 		pkt = aicwf_frame_dequeue(&sdiodev->tx_priv->txq);
@@ -2259,9 +2368,9 @@ int aicwf_sdio_send(struct aicwf_tx_priv *tx_priv, u8 txnow)
 		     (tx_priv->fw_avail_bufcnt - DATA_FLOW_CTRL_THRESH))) {
 			tx_priv->fw_avail_bufcnt -=
 				atomic_read(&tx_priv->aggr_count);
-			aicwf_sdio_aggr_send(tx_priv);
+			ret = aicwf_sdio_aggr_send(tx_priv);
 			atomic_dec(&sdiodev->tx_priv->tx_pktcnt);
-			return 0;
+			return ret;
 		} else {
 			atomic_dec(&sdiodev->tx_priv->tx_pktcnt);
 			return 0;
@@ -2406,7 +2515,7 @@ int aicwf_sdio_aggr(struct aicwf_tx_priv *tx_priv, struct sk_buff *pkt)
 	return 0;
 }
 
-void aicwf_sdio_aggr_send(struct aicwf_tx_priv *tx_priv)
+int aicwf_sdio_aggr_send(struct aicwf_tx_priv *tx_priv)
 {
 #ifdef CONFIG_SDIO_ADMA
 	int ret = 0;
@@ -2434,9 +2543,6 @@ void aicwf_sdio_aggr_send(struct aicwf_tx_priv *tx_priv)
 	}*/
 
 	ret = aicwf_sdio_txscatterpkt(tx_priv);
-	if (ret < 0) {
-		sdio_err("fail to send scatter pkt %d !\n", ret);
-	}
 
 #else
 
@@ -2453,12 +2559,15 @@ void aicwf_sdio_aggr_send(struct aicwf_tx_priv *tx_priv)
 
 	tx_buf->len = tx_priv->tail - tx_priv->head;
 	ret = aicwf_sdio_txpkt(tx_priv->sdiodev, tx_buf);
+#endif
+
 	if (ret < 0) {
-		sdio_err("fail to send aggr pkt!\n");
+		sdio_err("fail to send aggr pkt %d!\n", ret);
 	}
-#endif /* CONFIG_SDIO_ADMA */
 
 	aicwf_sdio_aggrbuf_reset(tx_priv);
+
+	return ret;
 }
 
 void aicwf_sdio_aggrbuf_reset(struct aicwf_tx_priv *tx_priv)
@@ -2981,16 +3090,28 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 	if (sdiodev->chipid == PRODUCT_ID_AIC8801 ||
 	    sdiodev->chipid == PRODUCT_ID_AIC8800DC ||
 	    sdiodev->chipid == PRODUCT_ID_AIC8800DW) {
+		int irq_retry = 3;
+
 		ret = aicwf_sdio_readb(sdiodev, sdiodev->sdio_reg.block_cnt_reg,
 				       &intstatus);
-		while (ret || (intstatus & SDIO_OTHER_INTERRUPT)) {
-			sdio_err("ret=%d, intstatus=%x\r\n", ret, intstatus);
+		while (ret && irq_retry-- > 0) {
+			sdio_err("block_cnt read failed %d, retry %d\n", ret,
+				    irq_retry);
 			ret = aicwf_sdio_readb(sdiodev,
 					       sdiodev->sdio_reg.block_cnt_reg,
 					       &intstatus);
-			if (!ret) {
-				return;
-			}
+		}
+		if (ret) {
+			sdio_err("slave not responding, drop RX interrupt\n");
+			aicwf_sdio_tx_error(sdiodev, ret);
+			rwnx_wakeup_unlock(sdiodev->rwnx_hw->ws_irqrx);
+			return;
+		}
+		if (intstatus & SDIO_OTHER_INTERRUPT) {
+			sdio_err("slave still busy, intstatus=%x\n",
+				    intstatus);
+			rwnx_wakeup_unlock(sdiodev->rwnx_hw->ws_irqrx);
+			return;
 		}
 		sdiodev->rx_priv->data_len =
 			intstatus * SDIOWIFI_FUNC_BLOCKSIZE;
@@ -3028,6 +3149,7 @@ void aicwf_sdio_hal_irqhandler(struct sdio_func *func)
 				break;
 			}
 			sdio_err("ret=%d, intstatus=%x\r\n", ret, intstatus);
+			rwnx_wakeup_unlock(sdiodev->rwnx_hw->ws_irqrx);
 			return;
 		} while (1);
 		if (intstatus & SDIO_OTHER_INTERRUPT) {
@@ -3520,6 +3642,9 @@ void *aicwf_sdio_bus_init(struct aic_sdio_dev *sdiodev)
 	sema_init(&tx_priv->cmd_txsema, 1);
 	init_waitqueue_head(&tx_priv->cmd_txdone_wait);
 	atomic_set(&tx_priv->tx_pktcnt, 0);
+	atomic_set(&sdiodev->tx_err_cnt, 0);
+	atomic_set(&sdiodev->tx_err_total, 0);
+	sdiodev->tx_fc_stall = 0;
 
 #if defined(CONFIG_SDIO_PWRCTRL)
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0)

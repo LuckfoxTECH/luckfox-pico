@@ -88,7 +88,6 @@ static void  *GetMediaBuffer0(void *arg)
 int main(int argc, char *argv[]) {
     FILE *fp = NULL;
     const char *ini_file = "/tmp/smart_door.ini";
-    const char *sensor_name = "sc3338";
     char *param_ini_path = NULL; // use default param init file
     int cam_id = 0;
     void *ctx = NULL;
@@ -109,7 +108,7 @@ int main(int argc, char *argv[]) {
         goto exit_param;
     }
 
-    ctx = rkaiq_3a((char *)sensor_name, false);
+    ctx = rkaiq_3a(argc > 1 ? argv[1] : NULL, false);
     if (!ctx) {
 	RK_LOGE("rkaiq_3a failed!");
         goto exit_param;

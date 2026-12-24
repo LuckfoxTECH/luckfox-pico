@@ -148,6 +148,10 @@ struct aic_sdio_dev {
 	bool oob_enable;
 	atomic_t is_bus_suspend;
 
+	atomic_t tx_err_cnt;
+	atomic_t tx_err_total;
+	int tx_fc_stall;       /* consecutive "fw has no free buffer" events */
+
 #ifdef CONFIG_TEMP_CONTROL
 	spinlock_t tx_flow_lock;
 	struct timer_list netif_timer;
@@ -211,7 +215,7 @@ int sdio_busirq_thread(void *data);
 #endif //CONFIG_OOB
 int aicwf_sdio_aggr(struct aicwf_tx_priv *tx_priv, struct sk_buff *pkt);
 int aicwf_sdio_send(struct aicwf_tx_priv *tx_priv, u8 txnow);
-void aicwf_sdio_aggr_send(struct aicwf_tx_priv *tx_priv);
+int aicwf_sdio_aggr_send(struct aicwf_tx_priv *tx_priv);
 void aicwf_sdio_aggrbuf_reset(struct aicwf_tx_priv *tx_priv);
 extern void aicwf_hostif_ready(void);
 extern void aicwf_hostif_fail(void);

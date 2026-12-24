@@ -3,16 +3,16 @@
 #################################################
 # 	Board Config
 #################################################
-export LF_ORIGIN_BOARD_CONFIG=BoardConfig-SPI_NAND-Busybox-RV1106_Luckfox_Pico_Ultra-IPC_FASTBOOT.mk
+export LF_ORIGIN_BOARD_CONFIG=BoardConfig-SPI_NAND-Busybox-RV1106_Luckfox_Pico_Pro_Max-IPC_FASTBOOT.mk
 
 # Target CHIP
 export RK_CHIP=rv1106
 
 # app config
-export RK_APP_TYPE="RK_FASTBOOT_SERVER SMART_DOOR_RV1106_NORMAL"
+export RK_APP_TYPE="SMART_DOOR_RV1106_NORMAL"
 
 # Config CMA size in environment
-export RK_BOOTARGS_CMA_SIZE="32M"
+export RK_BOOTARGS_CMA_SIZE="40M"
 
 # Kernel dts
 export RK_KERNEL_DTS=rv1106g-luckfox-pico-pro-max-fastboot.dts
@@ -38,11 +38,7 @@ export LF_ENABLE_SPI_NAND_FAST_BOOT=y
 #       <partdef> := <size>[@<offset>](part-name)
 # Note:
 #   If the first partition offset is not 0x0, it must be added. Otherwise, it needn't adding.
-#export RK_PARTITION_CMD_IN_ENV="64K(env),256K@64K(idblock),512K(uboot),384K(meta),36M(boot),3M(userdata)"
 export RK_PARTITION_CMD_IN_ENV="256K(env),1M@256K(idblock),512K(uboot),2M(meta),32M(boot),20M(userdata)"
-
-export RK_META_SIZE=393216
-
 
 # config partition's filesystem type (squashfs is readonly)
 # emmc:    squashfs/ext4
@@ -69,11 +65,11 @@ export RK_PARTITION_FS_TYPE_CFG=boot@IGNORE@erofs,userdata@/userdata@ubifs
 export LF_TARGET_ROOTFS=busybox
 
 # Buildroot defconfig
-#export RK_BUILDROOT_DEFCONFIG=luckfox_pico_w_defconfig
+#export RK_BUILDROOT_DEFCONFIG=luckfox_pico_defconfig
 
 #################################################
 # 	Defconfig
-#################################################
+################################################
 
 # Target arch
 export RK_ARCH=arm
@@ -89,8 +85,8 @@ export RK_UBOOT_DEFCONFIG=luckfox_rv1106_spi_nand_tb_defconfig
 
 # Uboot compile rkbin ini file path overlay
 # export RK_UBOOT_RKBIN_INI_OVERLAY=RKBOOT/RV1106MINIALL_TB_SC3336_SC3338.ini
-# build.sh mcu info --> rv1106_evb-SC3338-ADC
-export RK_UBOOT_RKBIN_MCU_CFG=rv1106_evb-SC3338-ADC
+# build.sh mcu info --> MCU firmware sensor
+export RK_UBOOT_RKBIN_MCU_CFG=rv1106_luckfox-GENERIC-ADC
 
 # Kernel defconfig
 export RK_KERNEL_DEFCONFIG=luckfox_rv1106_linux_tb_defconfig
@@ -106,6 +102,7 @@ export RK_RECOVERY_KERNEL_DEFCONFIG_FRAGMENT="rv1106-tb.config rv1106-recovery.c
 #     "iqfile1 iqfile2 iqfile3 ..."
 # ./build.sh media and copy <SDK root dir>/output/out/media_out/isp_iqfiles/$RK_CAMERA_SENSOR_IQFILES
 export RK_CAMERA_SENSOR_IQFILES="sc3338_FKO1_30IRC-F16.bin"
+#export RK_CAMERA_SENSOR_IQFILES="mis5001_CMK-OT2115-PC1_30IRC-F16.bin"
 
 # Config sensor lens CAC calibrattion bin files
 #export RK_CAMERA_SENSOR_CAC_BIN="CAC_sc4336_OT01_40IRC_F16 CAC_sc530ai_CMK-OT2115-PC1_30IRC-F16"
@@ -142,6 +139,9 @@ export RK_POST_OVERLAY=overlay-luckfox-fastboot
 
 # enable tiny meta only support cmdline overlay
 export RK_TINY_META=n
+
+# set camera features
+export RK_META_SIZE=393216
 
 # fastboot rndis
 export RK_ENABLE_RNDIS=y
